@@ -42,7 +42,7 @@ class EmailFile extends SpecialPage {
 	}
 
 	function execute( $par ) {
-		global $wgRequest, $wgOut;
+		global $wgRequest, $wgOut, $wgUser;
 
 		if ( self::checkPermissions() ) {
 			# We passed all permission checks go ahead and email....
@@ -68,6 +68,11 @@ class EmailFile extends SpecialPage {
 			$this->newlicensename = isset( $_REQUEST['newlicensename'] ) ? $_REQUEST['newlicensename'] : '';
 
 			if ( $action == 'submit' && $wgRequest->wasPosted() ) {
+				if ( !$wgUser instanceof User || !$wgUser->matchEditToken( $wgRequest->getText( 'wpEditToken' ) ) ) {
+					# CSRF protection: the submission must carry a valid session token
+					$wgOut->showErrorPage( 'sessionfailure', 'sessionfailure' );
+					return;
+				}
 				if ( self::validateForm() ) {
 					self::sendPHPMailerEmail();
 				}
@@ -216,6 +221,7 @@ class EmailFile extends SpecialPage {
 						</tr>
 						</table>
 						<hr/>
+						<input type="hidden" name="wpEditToken" value="' . $wgUser->getEditToken() . '" />
 						<input type="submit" value="' . wfMessage( 'buttonemailsend' )->inContentLanguage()->text() . '" />';
 
 		// handle the img license radio buttons when the form is posted to keep the value selected
