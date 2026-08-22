@@ -120,8 +120,8 @@ class EmailFile extends SpecialPage {
 		$action = $special->getLocalURL( 'action=submit' );
 
 		# Get the users information to preload the fields.
-		$senderEmail = $wgUser->getEmail();
-		$senderName = $wgUser->getRealName();
+		$senderEmail = $this->esc( $wgUser->getEmail() );
+		$senderName = $this->esc( $wgUser->getRealName() );
 
 		# Create the form buffer and replace with appropriate localized text.
 		$form = '<h2><span class="mw-headline">' . wfMessage( 'labelemailheader1' )->inContentLanguage()->text() . '</span></h2>';
@@ -145,19 +145,19 @@ class EmailFile extends SpecialPage {
 	</tr>
 	<tr>
 		<td valign="top"><label for="emailfilename">' . wfMessage( 'labelemailfile' )->inContentLanguage()->text() . '</label></td>
-		<td><input id="emailfilename" type="file" name="emailfilename" size="24" value="' . $this->emailfilename . '"/></td>
+		<td><input id="emailfilename" type="file" name="emailfilename" size="24" value="' . $this->esc( $this->emailfilename ) . '"/></td>
 	</tr>
 	<tr>
 		<td><label for="emailimage">' . wfMessage( 'labelemailimage' )->inContentLanguage()->text() . '</label></td>
-		<td><input id="emailimage" type="text" name="emailimage" size="55" value="' . $this->emailimage . '" /></td>
+		<td><input id="emailimage" type="text" name="emailimage" size="55" value="' . $this->esc( $this->emailimage ) . '" /></td>
 	</tr>
 	<tr>
 		<td><label for="emaildate">' . wfMessage( 'labelemaildate' )->inContentLanguage()->text() . '</label></td>
-		<td><input id="emaildate" type="text" name="emaildate" size="55" value="' . $this->emaildate . '" /></td>
+		<td><input id="emaildate" type="text" name="emaildate" size="55" value="' . $this->esc( $this->emaildate ) . '" /></td>
 	</tr>
 	<tr>
 		<td style="vertical-align: top"><label for="emailcomments">' . wfMessage( 'labelemailcomments' )->inContentLanguage()->text() . '</label></td>
-		<td><textarea id="emailcomments" name="emailcomments" rows="4" cols="40">' . $this->emailcomments . '</textarea></td>
+		<td><textarea id="emailcomments" name="emailcomments" rows="4" cols="40">' . $this->esc( $this->emailcomments ) . '</textarea></td>
 	</tr>';
 
 		// checkbox to certify
@@ -173,13 +173,13 @@ class EmailFile extends SpecialPage {
 							<td><input type="radio" name="imglicense" value="imginternet">' . wfMessage( 'labelimginternet' )->inContentLanguage()->text() . '</input></td>
 						</tr>
 						<tr>
-							<td>' . wfMessage( 'labelimgurl' )->inContentLanguage()->text() . '<input type="text" name="emailimgurl" value="' . $this->emailimgurl . '" /></td>
+							<td>' . wfMessage( 'labelimgurl' )->inContentLanguage()->text() . '<input type="text" name="emailimgurl" value="' . $this->esc( $this->emailimgurl ) . '" /></td>
 						</tr>
 						<tr>
 							<td><input type="radio" name="imglicense" value="imgfscollection">' . wfMessage( 'labelimgfscollection' )->inContentLanguage()->text() . '</input></td>
 						</tr>
 						<tr>
-							<td>' . wfMessage( 'labelimgfscollectionname' )->inContentLanguage()->text() . '<input type="text" name="imgfscollectionname" value="' . $this->imgfscollectionname . '" /></td>
+							<td>' . wfMessage( 'labelimgfscollectionname' )->inContentLanguage()->text() . '<input type="text" name="imgfscollectionname" value="' . $this->esc( $this->imgfscollectionname ) . '" /></td>
 						</tr>
 						<tr>
 							<td><input type="radio" name="imglicense" value="imgowner">' . wfMessage( 'labelimgowner' )->inContentLanguage()->text() . '</input></td>
@@ -191,7 +191,7 @@ class EmailFile extends SpecialPage {
 							<td><input type="radio" name="imglicense" value="imgnewlicense">' . wfMessage( 'labelnewlicense' )->inContentLanguage()->text() . '</input></td>
 						</tr>
 						<tr>
-							<td><input type="text" name="newlicensename" value="' . $this->newlicensename . '" /></td>
+							<td><input type="text" name="newlicensename" value="' . $this->esc( $this->newlicensename ) . '" /></td>
 						</tr>
 						<tr>
 							<td>' . wfMessage( 'labeladvusers' )->inContentLanguage()->text() . '</td>
@@ -220,12 +220,12 @@ class EmailFile extends SpecialPage {
 
 		// handle the img license radio buttons when the form is posted to keep the value selected
 		if ( !empty( $this->imglicense ) ) {
-			$form .= '<script>$(function(){$("input[value=\'' . $this->imglicense . '\']").attr(\'checked\', \'checked\');})</script>';
+			$form .= '<script>$(function(){$("input[value=' . $this->jsQuote( $this->imglicense ) . ']").attr(\'checked\', \'checked\');})</script>';
 		}
 
 		// handle the image living radio buttons when the form is posted ot keep the value selected
 		if ( !empty( $this->imgliving ) ) {
-			$form .= '<script>$(function(){$("input[value=\'' . $this->imgliving . '\']").attr(\'checked\', \'checked\');})</script>';
+			$form .= '<script>$(function(){$("input[value=' . $this->jsQuote( $this->imgliving ) . ']").attr(\'checked\', \'checked\');})</script>';
 		}
 
 		// complete the form
@@ -233,6 +233,34 @@ class EmailFile extends SpecialPage {
 
 		# Show the form just constructed.
 		$wgOut->addHTML( $form );
+	}
+
+	/**
+	 * Escape a value for use inside an HTML attribute or element text.
+	 * ENT_QUOTES covers both double- and single-quoted attribute contexts.
+	 *
+	 * @param string $value Raw value
+	 * @return string
+	 */
+	function esc( $value ) {
+		return htmlspecialchars( (string)$value, ENT_QUOTES, 'UTF-8' );
+	}
+
+	/**
+	 * Encode a value for safe interpolation into a JavaScript string literal
+	 * embedded in inline script: JSON encoding handles quotes and backslashes,
+	 * then angle brackets are escaped so '</script>' cannot break out of the
+	 * surrounding HTML script element.
+	 *
+	 * @param string $value Raw value
+	 * @return string Quoted JS string literal including surrounding quotes
+	 */
+	function jsQuote( $value ) {
+		return str_replace(
+			[ '<', '>' ],
+			[ '\u003C', '\u003E' ],
+			json_encode( (string)$value, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT )
+		);
 	}
 
 	function sendPHPMailerEmail() {
