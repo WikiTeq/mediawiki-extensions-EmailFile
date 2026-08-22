@@ -251,8 +251,7 @@ class EmailFile extends SpecialPage {
 			# Make sure it is an uploaded file and not a system file.
 			if ( is_uploaded_file( $this->emailtmpfilename ) ) {
 
-				$message = '';
-				$message .= 'Original filename: ' . $this->emailfilename . "\n";
+				$message = '';				$message .= 'Original filename: ' . $this->emailfilename . "\n";
 				$message .= wfMessage( 'labelemailaddress' )->inContentLanguage()->text() . " $this->emailaddress\n";
 				$message .= wfMessage( 'labelemailname' )->inContentLanguage()->text() . " $this->emailname\n";
 				$message .= wfMessage( 'labelemailimage' )->inContentLanguage()->text() . " $this->emailimage\n";
@@ -295,8 +294,10 @@ class EmailFile extends SpecialPage {
 					$mail = new PHPMailer( true );
 					// SHOULD do this, but Salesforce can't handle the truth
 					// $mail->setFrom( 'no-reply@familysearch.org', 'No Reply' );
-					$mail->setFrom( $this->emailaddress, $this->emailname );
-					$mail->addReplyTo( $this->emailaddress, $this->emailname );
+					$sanitizedAddress = self::sanitizeEmail( $this->emailaddress, $wgUser );
+					$sanitizedName = self::sanitizeEmailName( $this->emailname );
+					$mail->setFrom( $sanitizedAddress, $sanitizedName );
+					$mail->addReplyTo( $sanitizedAddress, $sanitizedName );
 					// $mail->addBcc( 'batsondl@familysearch.org' );
 					$mail->addAddress( $wgEmailFileEmailAddress );
 					$mail->Subject = $this->subject = "$wgEmailFileSubject - " . $wgLang->mCode . " wiki";
@@ -316,6 +317,46 @@ class EmailFile extends SpecialPage {
 	function showSuccess() {
 		global $wgOut, $wfMsg;
 		$wgOut->addHTML( "<p>" . wfMessage( 'emailsuccess' )->inContentLanguage()->text() . "</p>" );
+	}
+
+	/**
+	 * Return an email address that is safe to hand to the mailer:
+	 * strips CR/LF/control characters (header injection), validates with
+	 * FILTER_VALIDATE_EMAIL, and falls back to the sending user's confirmed
+	 * account email when the submitted value is not a valid address.
+	 *
+	 * @param string $email User-supplied email address
+	 * @param User $user Sending user, used for the fallback address
+	 * @return string
+	 */
+	function sanitizeEmail( $email, $user ) {
+		$email = self::stripHeaderChars( $email );
+		if ( filter_var( $email, FILTER_VALIDATE_EMAIL ) ) {
+			return $email;
+		}
+		return self::stripHeaderChars( $user->getEmail() );
+	}
+
+	/**
+	 * Return a display name that is safe for email headers: CR/LF and other
+	 * control characters are removed so no header can be injected through it.
+	 *
+	 * @param string $name User-supplied name
+	 * @return string
+	 */
+	function sanitizeEmailName( $name ) {
+		return self::stripHeaderChars( $name );
+	}
+
+	/**
+	 * Remove characters that have no place in a header value: CR/LF (which
+	 * would start a new header) and all other control characters.
+	 *
+	 * @param string $value Raw value
+	 * @return string
+	 */
+	function stripHeaderChars( $value ) {
+		return trim( preg_replace( '/[[:cntrl:]]/', '', (string)$value ) );
 	}
 
 	function showFailure() {
