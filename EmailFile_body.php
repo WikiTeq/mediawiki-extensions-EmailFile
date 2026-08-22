@@ -350,10 +350,10 @@ class EmailFile extends SpecialPage {
 			return false;
 		}
 
-		if ( $wgUser->isBlockedFromEmailUser() ) {
+		if ( $wgUser->isBlockedFromEmailuser() ) {
 			// User has been blocked from sending e-mail. Show the std blocked form.
 			wfDebug( "User is blocked from sending e-mail.\n" );
-			$wgOut->blockedPage();
+			$wgOut->showErrorPage( "blockedtitle", "blockedtext" );
 			return false;
 		}
 
