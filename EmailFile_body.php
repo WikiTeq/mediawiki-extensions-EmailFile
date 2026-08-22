@@ -239,18 +239,19 @@ class EmailFile extends SpecialPage {
 		global $wgOut, $wgUser, $wgSitename, $wgLang;
 
 		// These are set in LocalSettings.php
-		global $wgEmailFileEmailAddress, $wgEmailFileSubject;
+		global $wgEmailFileEmailAddress, $wgEmailFileSubject, $wgOut;
 
 		// Ensure valid values in these variables.
 		if ( $wgEmailFileEmailAddress == '' ) {
-			die( 'Can not send. Please set $wgEmailFileEmailAddress variable!' );
+			wfLogWarning( 'EmailFile: $wgEmailFileEmailAddress is not set; cannot send.' );
+			self::showFailure();
+			return;
 		}
 
 		# If the upload worked the file should exist.
 		if ( file_exists( $this->emailtmpfilename ) ) {
 			# Make sure it is an uploaded file and not a system file.
 			if ( is_uploaded_file( $this->emailtmpfilename ) ) {
-
 				$message = '';
 				$message .= 'Original filename: ' . $this->emailfilename . "\n";
 				$message .= wfMessage( 'labelemailaddress' )->inContentLanguage()->text() . " $this->emailaddress\n";
@@ -299,17 +300,25 @@ class EmailFile extends SpecialPage {
 					$mail->addReplyTo( $this->emailaddress, $this->emailname );
 					// $mail->addBcc( 'batsondl@familysearch.org' );
 					$mail->addAddress( $wgEmailFileEmailAddress );
-					$mail->Subject = $this->subject = "$wgEmailFileSubject - " . $wgLang->mCode . " wiki";
+					$mail->Subject = $this->subject = "$wgEmailFileSubject - " . $this->langCode() . " wiki";
 					$mail->Body = $message;
 					$mail->addAttachment( $this->emailtmpfilename, $this->emailfilename );
 					$mail->send();
 					self::showSuccess();
 
 				} catch ( Exception $e ) {
-					echo "Message could not be sent. Mailer Error: {$mail->ErrorInfo}";
+					// Log for operators; never leak mailer internals into the page.
+					wfLogWarning( 'EmailFile: could not send mail: ' . $mail->ErrorInfo );
 					self::showFailure();
 				}
+			} else {
+				wfLogWarning( 'EmailFile: submitted tmp_name failed is_uploaded_file(): ' .
+					(string)$this->emailtmpfilename );
+				self::showFailure();
 			}
+		} else {
+			wfLogWarning( 'EmailFile: uploaded file does not exist at ' . (string)$this->emailtmpfilename );
+			self::showFailure();
 		}
 	}
 
@@ -321,6 +330,23 @@ class EmailFile extends SpecialPage {
 	function showFailure() {
 		global $wgOut;
 		$wgOut->addHTML( "<p>" . wfMessage( 'emailfailure' )->inContentLanguage()->text() . "</p>" );
+	}
+
+	/**
+	 * The wiki language code, without relying on the legacy public
+	 * Language::$mCode property (not present on all Language implementations).
+	 *
+	 * @return string
+	 */
+	function langCode() {
+		global $wgLang;
+		if ( $wgLang && method_exists( $wgLang, 'getCode' ) ) {
+			return (string)$wgLang->getCode();
+		}
+		if ( isset( $wgLang->mCode ) ) {
+			return (string)$wgLang->mCode;
+		}
+		return '';
 	}
 
 	// FHS-4845 - fixing issues with using $messages as a global value
